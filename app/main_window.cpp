@@ -164,6 +164,8 @@ static void onTimeSlider() {
     A.viewN = pos >= 1000 ? A.path.samples.size() : countAtTime(A.playTime);
     A.scrub = true;
     A.lastTick = GetTickCount64();  // if playing, carry on from the new position
+    A.selIdx = SIZE_MAX;            // a clicked line belongs to the position it seeked to
+    updateInfo();
     syncDraw();
 }
 

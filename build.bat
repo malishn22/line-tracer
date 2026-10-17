@@ -21,7 +21,7 @@ call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" >nul 2>&1
 cd /d "%~dp0"
 if not exist build mkdir build
 
-set CORE=core\stats.cpp core\hitgrid.cpp core\renderer.cpp core\fileio.cpp core\png.cpp
+set CORE=core\stats.cpp core\hitgrid.cpp core\renderer.cpp core\fileio.cpp core\png.cpp core\strokes.cpp
 set CFLAGS=/nologo /std:c++17 /EHsc /O2 /MT /W4 /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /DWIN32_LEAN_AND_MEAN
 
 set "WHAT=%~1"

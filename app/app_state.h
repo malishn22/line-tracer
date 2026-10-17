@@ -71,9 +71,10 @@ struct App {
     int cw = 0, ch = 0;
     bool dispDirty = true;
 
-    size_t hoverIdx = SIZE_MAX;
+    size_t hoverIdx = SIZE_MAX;  // segment under the mouse; its stroke is previewed
+    size_t selIdx = SIZE_MAX;    // a segment of the clicked stroke, which stays highlighted until cleared
     std::wstring status;
-    std::wstring hoverText, cacheStats, cacheInfo, cacheTime;
+    std::wstring hoverText, selText, cacheStats, cacheInfo, cacheTime;
     int pickCount = 0;
 };
 

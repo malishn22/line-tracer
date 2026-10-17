@@ -12,6 +12,7 @@
 
 #include "../core/fileio.h"
 #include "../core/png.h"
+#include "../core/strokes.h"
 #include "canvas.h"
 #include "status.h"
 
@@ -30,6 +31,7 @@ size_t countAtTime(double t) {
 // Rebuild everything derived from the samples and park the playhead at the end. Colour-by-time is
 // normalised to the final duration here, so this is also the post-recording catch-up.
 static void rebuildDerived() {
+    if (!validStrokes(A.path.strokeEnds, A.path.samples.size())) A.path.strokeEnds = buildStrokes(A.path);
     A.an.reset();
     A.an.update(A.path);
     A.grid.reset();
@@ -45,7 +47,7 @@ static void rebuildDerived() {
 static void onPathReplaced() {
     rebuildDerived();
     A.playing = false;
-    A.hoverIdx = SIZE_MAX;
+    A.hoverIdx = A.selIdx = SIZE_MAX;
     setPlayButton();
     setSliderFromTime();
     A.rend.configure(A.cw, A.ch, A.path.bounds, MARGIN);
@@ -151,7 +153,7 @@ static void startRecording() {
     A.grid.reset();
     A.viewN = 0;
     A.scrub = A.playing = false;
-    A.hoverIdx = SIZE_MAX;
+    A.hoverIdx = A.selIdx = SIZE_MAX;
     A.boundsApplied = false;
     A.blindActive = isChecked(A.hBlind);
     A.timeSpan = 60000;
@@ -263,6 +265,8 @@ void togglePlay() {
         }
         A.scrub = true;
         A.playing = true;
+        A.selIdx = SIZE_MAX;  // playback moves on from the clicked line
+        updateInfo();
         A.lastTick = GetTickCount64();
         syncDraw();
     }

@@ -22,6 +22,7 @@ struct Bounds {
 struct Path {
     Bounds bounds;
     std::vector<Sample> samples;
+    std::vector<uint32_t> strokeEnds;  // stroke table, see strokes.h; empty until built (or loaded)
 
     void add(int32_t x, int32_t y, uint32_t ms, uint32_t flags = 0) {
         samples.push_back(Sample{x, y, ms, flags});

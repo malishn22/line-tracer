@@ -1,4 +1,4 @@
-// LineTracer - the preview canvas: drawing state, painting, hover and click-to-seek.
+// LineTracer - the preview canvas: drawing state, painting, hover and click-to-select.
 #pragma once
 #include "app_state.h"
 

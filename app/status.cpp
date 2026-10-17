@@ -24,7 +24,9 @@ void updateStats() {
     setText(A.hStats, b, &A.cacheStats);
 }
 
-void updateInfo() { setText(A.hInfo, A.hoverIdx != SIZE_MAX ? A.hoverText : A.status, &A.cacheInfo); }
+void updateInfo() {
+    setText(A.hInfo, A.hoverIdx != SIZE_MAX ? A.hoverText : A.selIdx != SIZE_MAX ? A.selText : A.status, &A.cacheInfo);
+}
 
 void setStatus(const std::wstring& s) {
     A.status = s;

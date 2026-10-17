@@ -11,7 +11,7 @@ struct Theme {
     COLORREF accent, accentHover, accentPress, accentText;
     COLORREF danger, dangerHover, dangerPress;
     // The canvas stays dark in both themes: the glowing trace needs a black background.
-    COLORREF canvasBg, canvasFrame, trail, marker, hover;
+    COLORREF canvasBg, canvasFrame, trail, marker, hover, selected;
 };
 
 enum class Mode { Auto = 0, Light = 1, Dark = 2 };

@@ -11,6 +11,7 @@
 #include "../core/png.h"
 #include "../core/renderer.h"
 #include "../core/stats.h"
+#include "../core/strokes.h"
 
 using namespace lt;
 
@@ -280,6 +281,68 @@ static void testToneMap() {
     }
 }
 
+// One flick from (x0,y0) to (x1,y1): speed rises and falls like a hand movement. Samples every 4 ms,
+// skipping repeats like the recorder does. t is the start time and is advanced to the end.
+static void flick(Path& p, int x0, int y0, int x1, int y1, uint32_t durMs, uint32_t& t) {
+    const double pi = 3.14159265358979;
+    for (uint32_t k = 0; k <= durMs; k += 4) {
+        double f = (1 - std::cos(pi * k / durMs)) / 2;
+        int x = int(std::lround(x0 + (x1 - x0) * f)), y = int(std::lround(y0 + (y1 - y0) * f));
+        if (!p.samples.empty() && p.samples.back().x == x && p.samples.back().y == y) continue;
+        p.add(x, y, t + k);
+    }
+    t += durMs;
+}
+
+static void testStrokes() {
+    std::printf("strokes\n");
+    // two flicks back to back, no pause: split at the speed valley between them
+    {
+        Path p;
+        uint32_t t = 0;
+        flick(p, 0, 0, 400, 0, 300, t);
+        size_t turn = p.samples.size() - 1;
+        flick(p, 400, 0, 400, 400, 300, t);
+        auto e = buildStrokes(p);
+        CHECK(e.size() == 2);
+        CHECK(e.size() == 2 && e[0] + 3 >= turn && e[0] <= turn + 3);
+        CHECK(validStrokes(e, p.samples.size()));
+    }
+    // a straight steady movement is one stroke however long
+    {
+        Path p;
+        for (int i = 0; i < 1000; ++i) p.add(i * 3, 0, uint32_t(i * 4));
+        CHECK(buildStrokes(p).size() == 1);
+    }
+    // flick, rest, small correction, rest, flick: the correction joins a neighbour, the rests split
+    {
+        Path p;
+        uint32_t t = 0;
+        flick(p, 0, 0, 400, 0, 300, t);
+        t += 200;
+        flick(p, 400, 0, 420, 0, 60, t);
+        t += 200;
+        flick(p, 420, 0, 420, 400, 300, t);
+        auto e = buildStrokes(p);
+        CHECK(e.size() == 2);
+    }
+    // FLAG_BREAK always ends a stroke, and every segment maps to the stroke that contains it
+    {
+        Path p = synthetic();
+        p.strokeEnds = buildStrokes(p);
+        CHECK(validStrokes(p.strokeEnds, p.samples.size()));
+        bool hasBreak = false;
+        for (uint32_t e : p.strokeEnds) hasBreak |= e == BREAK_AT - 1;
+        CHECK(hasBreak);
+        bool ok = true;
+        size_t lo, hi;
+        for (size_t i = 1; i < p.samples.size(); ++i) ok &= strokeOf(p, i, lo, hi) && lo <= i && i <= hi;
+        CHECK(ok);
+        CHECK(!strokeOf(p, 0, lo, hi) && !strokeOf(p, p.samples.size(), lo, hi));
+    }
+    CHECK(validStrokes({}, 0) && !validStrokes({}, 5) && !validStrokes({4, 4}, 5) && !validStrokes({2}, 5));
+}
+
 static void testFileRoundTrip(const std::filesystem::path& dir) {
     std::printf("save/load round trip\n");
     Path p = synthetic();
@@ -293,6 +356,29 @@ static void testFileRoundTrip(const std::filesystem::path& dir) {
     CHECK(q.samples.size() == p.samples.size());
     CHECK(std::memcmp(q.samples.data(), p.samples.data(), p.samples.size() * sizeof(Sample)) == 0);
     CHECK(q.samples[BREAK_AT].flags == FLAG_BREAK);
+    CHECK(q.strokeEnds == buildStrokes(p));  // built on save when the path had none
+
+    // a stored stroke table is kept as-is, not rebuilt
+    Path custom = p;
+    custom.strokeEnds = {100, uint32_t(p.samples.size() - 1)};
+    CHECK(savePath(f, custom, &err) && loadPath(f, q, &err) && q.strokeEnds == custom.strokeEnds);
+
+    // version 1 (no stroke table) still loads, and gets strokes built
+    {
+        auto v1 = dir / "v1.ltr";
+        std::ofstream o(v1, std::ios::binary);
+        uint32_t ver = 1;
+        int32_t b[4] = {p.bounds.x, p.bounds.y, p.bounds.w, p.bounds.h};
+        uint64_t count = p.samples.size();
+        o.write("LTRC", 4);
+        o.write(reinterpret_cast<const char*>(&ver), 4);
+        o.write(reinterpret_cast<const char*>(b), 16);
+        o.write(reinterpret_cast<const char*>(&count), 8);
+        o.write(reinterpret_cast<const char*>(p.samples.data()), std::streamsize(count * sizeof(Sample)));
+        o.close();
+        CHECK(loadPath(v1, q, &err) && q.samples.size() == p.samples.size() && q.strokeEnds == buildStrokes(p));
+        std::filesystem::remove(v1);
+    }
 
     // empty path
     Path e;
@@ -340,6 +426,7 @@ int main(int argc, char** argv) {
     testBreak();
     testHit();
     testStats();
+    testStrokes();
     testToneMap();
     testFileRoundTrip(dir);
     testPng(dir);
